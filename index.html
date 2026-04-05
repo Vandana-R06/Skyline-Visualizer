@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Skyline Visualizer Pro</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #020617;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      margin: 20px;
+    }
+
+    .container {
+      display: flex;
+      gap: 20px;
+      width: 95%;
+      max-width: 1200px;
+    }
+
+    .panel {
+      flex: 1;
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(10px);
+      padding: 15px;
+      border-radius: 12px;
+    }
+
+    .controls button {
+      padding: 10px;
+      margin: 5px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #22c55e;
+      color: white;
+      font-weight: bold;
+    }
+
+    .controls button:hover {
+      background: #16a34a;
+    }
+
+    .building {
+      margin: 10px 0;
+      padding: 10px;
+      background: #0f172a;
+      border-radius: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    canvas {
+      background: #000;
+      border-radius: 10px;
+      width: 100%;
+      height: 400px;
+    }
+
+    .output {
+      margin-top: 10px;
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .slider-control {
+      margin-top: 10px;
+    }
+
+  </style>
+</head>
+
+<body>
+
+<h1>📈 Skyline Visualizer Pro</h1>
+
+<div class="container">
+
+  <!-- LEFT PANEL -->
+  <div class="panel">
+    <h3>Controls</h3>
+
+    <div class="controls">
+      <button onclick="addBuilding()">➕ Add</button>
+      <button onclick="generateSkyline()">▶ Generate</button>
+      <button onclick="randomBuildings()">🎲 Random</button>
+      <button onclick="clearCanvas()">🧹 Clear</button>
+    </div>
+
+    <div class="slider-control">
+      Speed:
+      <input type="range" min="100" max="1000" value="500" id="speed">
+    </div>
+
+    <div id="controls"></div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel">
+    <h3>Visualization</h3>
+    <canvas id="canvas" width="900" height="400"></canvas>
+
+    <div class="output" id="output">
+      Skyline Output will appear here...
+    </div>
+  </div>
+
+</div>
+
+<script>
+let buildings = [
+  {l:1, r:5, h:11},
+  {l:2, r:7, h:6},
+  {l:3, r:9, h:13}
+];
+
+function renderControls() {
+  let div = document.getElementById("controls");
+  div.innerHTML = "";
+
+  buildings.forEach((b, i) => {
+    div.innerHTML += `
+      <div class="building">
+        <b>Building ${i+1}</b><br>
+        L: ${b.l}
+        <input type="range" min="0" max="20" value="${b.l}" 
+          onchange="update(${i}, 'l', this.value)">
+
+        R: ${b.r}
+        <input type="range" min="1" max="30" value="${b.r}" 
+          onchange="update(${i}, 'r', this.value)">
+
+        H: ${b.h}
+        <input type="range" min="1" max="30" value="${b.h}" 
+          onchange="update(${i}, 'h', this.value)">
+      </div>
+    `;
+  });
+}
+
+function update(i, key, val) {
+  buildings[i][key] = Number(val);
+  renderControls();
+}
+
+function addBuilding() {
+  buildings.push({l:0, r:5, h:5});
+  renderControls();
+}
+
+function randomBuildings() {
+  buildings = [];
+  for (let i = 0; i < 5; i++) {
+    let l = Math.floor(Math.random()*10);
+    let r = l + Math.floor(Math.random()*10 + 2);
+    let h = Math.floor(Math.random()*20 + 1);
+    buildings.push({l, r, h});
+  }
+  renderControls();
+}
+
+function clearCanvas() {
+  let ctx = document.getElementById("canvas").getContext("2d");
+  ctx.clearRect(0,0,900,400);
+  document.getElementById("output").innerText = "";
+}
+
+function getSkyline(buildings) {
+  let points = [];
+
+  for (let b of buildings) {
+    points.push([b.l, -b.h]);
+    points.push([b.r, b.h]);
+  }
+
+  points.sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
+
+  let heights = [0];
+  let result = [];
+  let prevMax = 0;
+
+  for (let [x, h] of points) {
+    if (h < 0) {
+      heights.push(-h);
+    } else {
+      heights.splice(heights.indexOf(h), 1);
+    }
+
+    let currMax = Math.max(...heights);
+
+    if (currMax !== prevMax) {
+      result.push([x, currMax]);
+      prevMax = currMax;
+    }
+  }
+
+  return result;
+}
+
+function generateSkyline() {
+  let skyline = getSkyline(buildings);
+  document.getElementById("output").innerText =
+    "Skyline: " + JSON.stringify(skyline);
+
+  animate(skyline);
+}
+
+function animate(skyline) {
+  let canvas = document.getElementById("canvas");
+  let ctx = canvas.getContext("2d");
+
+  let scaleX = 40;
+  let scaleY = 10;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Draw buildings
+  ctx.fillStyle = "rgba(34,197,94,0.4)";
+  buildings.forEach(b => {
+    ctx.fillRect(
+      b.l * scaleX,
+      canvas.height - b.h * scaleY,
+      (b.r - b.l) * scaleX,
+      b.h * scaleY
+    );
+  });
+
+  let i = 0;
+
+  function step() {
+    if (i >= skyline.length - 1) return;
+
+    let speed = document.getElementById("speed").value;
+
+    let [x1, h1] = skyline[i];
+    let [x2, h2] = skyline[i+1];
+
+    let y1 = canvas.height - h1 * scaleY;
+    let y2 = canvas.height - h2 * scaleY;
+
+    ctx.strokeStyle = "red";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.moveTo(x1 * scaleX, y1);
+    ctx.lineTo(x2 * scaleX, y1);
+    ctx.lineTo(x2 * scaleX, y2);
+    ctx.stroke();
+
+    i++;
+    setTimeout(step, speed);
+  }
+
+  step();
+}
+
+renderControls();
+</script>
+
+</body>
+</html>
